@@ -1,0 +1,126 @@
+@if (!auth.isLoggedIn()) {
+  <app-login />
+} @else {
+<div class="layout">
+  <!-- Mobile top bar (hidden on wide screens) -->
+  <header class="mobile-bar">
+    <button class="icon-btn" (click)="menuOpen.set(true)" aria-label="Open menu">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M4 7h16M4 12h16M4 17h16"/>
+      </svg>
+    </button>
+    <span class="brand-icon small">✈</span>
+    <span class="mobile-title">{{ view() === 'settings' ? 'LLM settings' : 'BookMyTravelTicket' }}</span>
+    <button class="icon-btn" (click)="newChat()" [disabled]="loading()" aria-label="New chat">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M12 5v14M5 12h14"/>
+      </svg>
+    </button>
+  </header>
+
+  @if (menuOpen()) {
+    <div class="backdrop" (click)="menuOpen.set(false)"></div>
+  }
+
+  <aside class="sidebar" [class.open]="menuOpen()">
+    <div class="brand">
+      <span class="brand-icon">✈</span>
+      <div>
+        <div class="brand-name">BookMyTravelTicket</div>
+        <div class="brand-tag">Ticket booking agent</div>
+      </div>
+      <button class="icon-btn close-btn" (click)="menuOpen.set(false)" aria-label="Close menu">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </svg>
+      </button>
+    </div>
+    <button class="new-chat" (click)="newChat()" [disabled]="loading()">＋ New chat</button>
+    <div class="sidebar-footer">
+      @if (auth.canManageLlmSettings()) {
+        <div class="settings-menu">
+          @if (settingsOpen()) {
+            <div class="menu">
+              <button class="menu-item" [class.selected]="view() === 'settings'" (click)="openSettings(); settingsOpen.set(false)">
+                <span class="menu-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/>
+                    <circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>
+                  </svg>
+                </span>
+                <span class="menu-text">
+                  <strong>LLM settings</strong>
+                  <small>Providers, models &amp; activation</small>
+                </span>
+              </button>
+            </div>
+          }
+          <button class="settings-toggle" [class.open]="settingsOpen()" (click)="settingsOpen.set(!settingsOpen())">
+            ⚙ Settings <span class="chev">{{ settingsOpen() ? '▾' : '▸' }}</span>
+          </button>
+        </div>
+      }
+      @if (auth.user(); as u) {
+        <div class="user-box">
+          <div>
+            <strong>{{ u.displayName }}</strong>
+          </div>
+          <button class="logout" (click)="logout()" title="Sign out">Sign out</button>
+        </div>
+      }
+    </div>
+  </aside>
+
+  <main class="main">
+    @if (view() === 'settings' && auth.canManageLlmSettings()) {
+      <div class="scroller"><app-llm-settings /></div>
+    } @else {
+    <div class="scroller" #scroller>
+      <div class="thread">
+        @if (messages().length === 0) {
+          <div class="empty">
+            <h1>Where would you like to travel?</h1>
+            <p class="empty-sub">Ask me to find and book bus, train or flight tickets.</p>
+          </div>
+        }
+
+        @for (msg of messages(); track $index) {
+          @switch (msg.role) {
+            @case ('user') {
+              <div class="row user"><div class="bubble">{{ msg.text }}</div></div>
+            }
+            @case ('assistant') {
+              <div class="row assistant">
+                <div class="content">
+                  <div class="markdown" [innerHTML]="msg.html"></div>
+                  <button class="copy" (click)="copy(msg.text)" title="Copy">Copy</button>
+                </div>
+              </div>
+            }
+            @case ('error') {
+              <div class="row error">⚠ {{ msg.text }}</div>
+            }
+          }
+        }
+
+        @if (loading()) {
+          <div class="row assistant">
+            <div class="content thinking">Thinking…</div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer">
+        <textarea #input rows="1"
+                  [(ngModel)]="draft" (input)="resize()" (keydown)="onKeydown($event)"
+                  autofocus></textarea>
+        <button class="send" (click)="send()" [disabled]="!draft.trim() || loading()" title="Send (Enter)">↑</button>
+      </div>
+      <div class="hint">Enter to send · Shift+Enter for a new line</div>
+    </div>
+    }
+  </main>
+</div>
+}

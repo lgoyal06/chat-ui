@@ -1,0 +1,179 @@
+<div class="settings">
+
+  <!-- Header -->
+  <header class="hero">
+    <div class="hero-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/>
+        <circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>
+      </svg>
+    </div>
+    <div class="hero-text">
+      <h2>LLM settings</h2>
+      <p>Choose which AI provider and model power the BookMyTravelTicket agent.</p>
+    </div>
+    <div class="hero-stats">
+      <div class="stat">
+        <span class="stat-label">Active model</span>
+        @if (activeConfig(); as a) {
+          <span class="stat-value">
+            <span class="pill {{ providerClass(a.provider) }}"><span class="dot"></span>{{ providerLabel(a.provider) }}</span>
+            <strong>{{ modelLabel(a.modelName) }}</strong>
+          </span>
+        } @else {
+          <span class="stat-value muted">None</span>
+        }
+      </div>
+      <div class="stat small">
+        <span class="stat-label">Configurations</span>
+        <span class="stat-number">{{ configs().length }}</span>
+      </div>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert">
+      <span>⚠ {{ error() }}</span>
+      <button class="link" (click)="error.set(null)">Dismiss</button>
+    </div>
+  }
+
+  <!-- Add / edit -->
+  <section class="card">
+    <div class="card-head">
+      <span class="step">{{ editingId() == null ? '+' : '✎' }}</span>
+      <div>
+        <h3>{{ editingId() == null ? 'Add configuration' : 'Edit configuration #' + editingId() }}</h3>
+        <p class="muted">Pick a provider, then one of its supported models and settings.</p>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field-label">Provider</span>
+      <div class="provider-tiles">
+        @for (p of providers(); track p.provider) {
+          <button type="button" class="tile {{ providerClass(p.provider) }}" [class.selected]="provider() === p.provider"
+                  (click)="onProviderChange(p.provider)">
+            <span class="tile-dot"></span>
+            <span class="tile-text">
+              <strong>{{ p.label }}</strong>
+              <small>{{ p.models.length }} models</small>
+            </span>
+            @if (provider() === p.provider) { <span class="tick">✓</span> }
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field-label">Model</span>
+      @if (modelsForProvider().length > 0) {
+        <div class="chips">
+          @for (m of modelsForProvider(); track m.code) {
+            <button type="button" class="chip {{ providerClass(provider()) }}" [class.selected]="modelName === m.code"
+                    (click)="pickModel(m.code)" [title]="m.code">{{ m.label }}</button>
+          }
+        </div>
+        <span class="range-hint"><span>Supported models for {{ providerLabel(provider() ?? '') }} · selected: <code>{{ modelName || '–' }}</code></span></span>
+      } @else {
+        <span class="not-supported">No models are configured for {{ providerLabel(provider() ?? '') }}.</span>
+      }
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        @if (temperatureSupported()) {
+          <span class="field-label">Temperature <span class="value-bubble">{{ temperature.toFixed(2) }}</span></span>
+          <input type="range" step="0.05" class="range {{ providerClass(provider()) }}"
+                 [min]="minTemperature()"
+                 [max]="maxTemperature()"
+                 [(ngModel)]="temperature">
+          <span class="range-hint">
+            <span>Precise · {{ minTemperature() }}</span>
+            <span>{{ maxTemperature() }} · Creative</span>
+          </span>
+        } @else {
+          <span class="field-label">Temperature</span>
+          <span class="not-supported">Not supported by {{ modelLabel(modelName) || 'this model' }} — the model's default is used.</span>
+        }
+      </div>
+
+      <div class="field">
+        <span class="field-label">Max tokens</span>
+        <input class="input" type="number" min="1" [max]="selectedModel()?.maxTokensLimit ?? null"
+               [placeholder]="selectedModel()?.defaultMaxTokens ?? ''" [(ngModel)]="maxTokens">
+        <span class="range-hint"><span>Upper limit on the reply length
+          @if (selectedModel()?.maxTokensLimit) { · max {{ selectedModel()?.maxTokensLimit }} }
+          @if (selectedModel()) { · sent as <code>{{ selectedModel()?.tokenParam }}</code> }</span></span>
+      </div>
+    </div>
+
+    <label class="check">
+      <input type="checkbox" [(ngModel)]="activateAfterSave">
+      <span>Activate after saving <small class="muted">(use this provider/model for chat)</small></span>
+    </label>
+
+    <div class="actions">
+      <button class="primary" (click)="save()" [disabled]="saving()">
+        {{ saving() ? 'Saving…' : (editingId() == null ? 'Add configuration' : 'Save changes') }}
+      </button>
+      @if (editingId() != null) {
+        <button class="ghost" (click)="resetForm()">Cancel</button>
+      }
+    </div>
+  </section>
+
+  <!-- Saved -->
+  <section class="card">
+    <div class="card-head">
+      <span class="step green">≡</span>
+      <div>
+        <h3>Saved configurations</h3>
+        <p class="muted">Only one can be active; the chat uses its provider, model, temperature and max tokens.</p>
+      </div>
+    </div>
+
+    @if (configs().length === 0) {
+      <div class="empty">No configurations yet. Add one above.</div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Active</th><th>Provider</th><th>Model</th><th>Temp</th><th>Max tokens</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (c of configs(); track c.id) {
+              <tr [class.active-row]="c.active">
+                <td data-label="Status">
+                  <label class="radio" [title]="c.active ? 'Active — used for all chat requests' : 'Click to activate'">
+                    <input type="radio" name="active-llm" [checked]="c.active"
+                           [disabled]="activatingId() != null" (change)="activate(c)">
+                    @if (c.active) { <span class="badge-active">● Active</span> }
+                    @else { <span class="set-active">Set active</span> }
+                  </label>
+                </td>
+                <td data-label="Provider"><span class="pill {{ providerClass(c.provider) }}"><span class="dot"></span>{{ providerLabel(c.provider) }}</span></td>
+                <td data-label="Model">
+                  <div class="model-cell">
+                    <strong class="model">{{ modelLabel(c.modelName) }}</strong>
+                    <span class="code">{{ c.modelName }} · #{{ c.id }}</span>
+                  </div>
+                </td>
+                <td data-label="Temperature">
+                  @if (c.temperature != null) { <span class="temp-pill">{{ c.temperature }}</span> }
+                  @else { <span class="muted">n/a</span> }
+                </td>
+                <td data-label="Max tokens">{{ c.maxTokens ?? '–' }}</td>
+                <td class="row-actions">
+                  <button class="small" (click)="edit(c)">Edit</button>
+                  <button class="small danger" (click)="remove(c)" [disabled]="c.active"
+                          [title]="c.active ? 'Switch to another configuration before deleting' : 'Delete'">Delete</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

@@ -1,0 +1,19 @@
+:root {
+  --bg: #eef4fb;
+  --sidebar: #e1ebf7;
+  --text: #1f1e1d;
+  --muted: #73726c;
+  --border: #d3e0ef;
+  --accent: #3b6fb6;
+  --user-bubble: #dce8f7;
+  --code-bg: #e8f0fa;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+}
