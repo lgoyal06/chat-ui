@@ -1,0 +1,17 @@
+.status-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.review-item { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+.review-item .field { margin-bottom: 12px; }
+.review-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; margin-bottom: 12px; }
+.review-card textarea { resize: vertical; min-height: 56px; }
+.hint { font-size: 12px; color: #7a5b16; }
+.review-actions { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.field.inline { margin-bottom: 0; min-width: 220px; }
+.buttons { display: flex; gap: 10px; align-items: center; }
+.page-size { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.page-size .input { width: 80px; padding: 6px 8px; }
+.pager { display: flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
+
+@media (max-width: 720px) {
+  .review-actions { flex-direction: column; align-items: stretch; }
+  .buttons button.primary { flex: 1; }
+}

@@ -34,6 +34,15 @@ export class AuthService {
   readonly canManageLlmSettings = computed(() =>
     this.hasAllRoles(ROLE_ADMIN, ROLE_CRUD_LL_SETTINGS));
 
+  /** Intent review (Settings > Intent review): admin role. */
+  readonly canReviewIntents = computed(() => this.hasAllRoles(ROLE_ADMIN));
+
+  /** Refund rules (Settings): admin role. */
+  readonly canManageReferenceData = computed(() => this.hasAllRoles(ROLE_ADMIN));
+
+  /** Show the Settings menu if the user may open at least one settings page. */
+  readonly hasAnySettings = computed(() => this.canManageLlmSettings() || this.canReviewIntents() || this.canManageReferenceData());
+
   login(username: string, password: string): boolean {
     const entry = DUMMY_USERS[username.trim()];
     if (!entry || entry.password !== password) return false;

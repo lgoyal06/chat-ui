@@ -10,7 +10,7 @@
       </svg>
     </button>
     <span class="brand-icon small">✈</span>
-    <span class="mobile-title">{{ view() === 'settings' ? 'LLM settings' : 'BookMyTravelTicket' }}</span>
+    <span class="mobile-title">{{ pageTitle() }}</span>
     <button class="icon-btn" (click)="newChat()" [disabled]="loading()" aria-label="New chat">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <path d="M12 5v14M5 12h14"/>
@@ -36,11 +36,26 @@
       </button>
     </div>
     <button class="new-chat" (click)="newChat()" [disabled]="loading()">＋ New chat</button>
+
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title" class="about-title">About this agent</h2>
+      <p class="about-text">I can help you with:</p>
+      <ul class="scope">
+        @for (s of scope; track s.title) {
+          <li>
+            <span class="scope-icon" aria-hidden="true">{{ s.icon }}</span>
+            <span class="scope-text"><strong>{{ s.title }}</strong><small>{{ s.description }}</small></span>
+          </li>
+        }
+      </ul>
+      <p class="about-more">More travel services are coming soon.</p>
+    </section>
     <div class="sidebar-footer">
-      @if (auth.canManageLlmSettings()) {
+      @if (auth.hasAnySettings()) {
         <div class="settings-menu">
           @if (settingsOpen()) {
             <div class="menu">
+              @if (auth.canManageLlmSettings()) {
               <button class="menu-item" [class.selected]="view() === 'settings'" (click)="openSettings(); settingsOpen.set(false)">
                 <span class="menu-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -49,10 +64,37 @@
                   </svg>
                 </span>
                 <span class="menu-text">
-                  <strong>LLM settings</strong>
-                  <small>Providers, models &amp; activation</small>
+                  <strong>AI model</strong>
+                  <small>Which AI model the assistant uses</small>
                 </span>
               </button>
+              }
+              @if (auth.canReviewIntents()) {
+              <button class="menu-item" [class.selected]="view() === 'intent-review'" (click)="openIntentReview(); settingsOpen.set(false)">
+                <span class="menu-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8.5 11l1.8 1.8 3.2-3.6"/>
+                  </svg>
+                </span>
+                <span class="menu-text">
+                  <strong>Assistant training</strong>
+                  <small>Teach it new customer questions</small>
+                </span>
+              </button>
+              }
+              @if (auth.canManageReferenceData()) {
+              <button class="menu-item" [class.selected]="view() === 'refund-rules'" (click)="openReferenceData('refund-rules'); settingsOpen.set(false)">
+                <span class="menu-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M4 7h16v10H4z"/><path d="M8 12h8M12 9v6"/>
+                  </svg>
+                </span>
+                <span class="menu-text">
+                  <strong>Refund policy</strong>
+                  <small>Refund % by cancellation time</small>
+                </span>
+              </button>
+              }
             </div>
           }
           <button class="settings-toggle" [class.open]="settingsOpen()" (click)="settingsOpen.set(!settingsOpen())">
@@ -74,13 +116,25 @@
   <main class="main">
     @if (view() === 'settings' && auth.canManageLlmSettings()) {
       <div class="scroller"><app-llm-settings /></div>
+    } @else if (view() === 'intent-review' && auth.canReviewIntents()) {
+      <div class="scroller"><app-intent-review /></div>
+    } @else if (view() === 'refund-rules' && auth.canManageReferenceData()) {
+      <div class="scroller"><app-refund-rules /></div>
     } @else {
     <div class="scroller" #scroller>
       <div class="thread">
         @if (messages().length === 0) {
           <div class="empty">
-            <h1>Where would you like to travel?</h1>
-            <p class="empty-sub">Ask me to find and book bus, train or flight tickets.</p>
+            <h1>How can I help with your refund?</h1>
+            <p class="empty-sub">Right now I can help with:</p>
+            <div class="starters">
+              @for (s of scope; track s.title) {
+                <button class="starter" (click)="askExample(s.example)" [disabled]="loading()">
+                  <span class="starter-title"><span aria-hidden="true">{{ s.icon }}</span> {{ s.title }}</span>
+                  <span class="starter-example">“{{ s.example }}”</span>
+                </button>
+              }
+            </div>
           </div>
         }
 

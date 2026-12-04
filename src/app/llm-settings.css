@@ -185,3 +185,9 @@ tr.active-row td:first-child { box-shadow: inset 3px 0 0 #2e9d5b; }
   .row-actions button { flex: 1; padding: 8px; }
 }
 .range-hint code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--text); }
+
+/* ---------- advanced settings ---------- */
+.advanced-toggle { display: inline-block; margin: 4px 0 12px; font-size: 14px; color: #3b6fb6; text-decoration: none; }
+.advanced { border: 1px dashed var(--border); border-radius: 12px; padding: 14px 16px 2px; margin-bottom: 14px; background: #fbfcfe; }
+.small-note { font-size: 13px; margin: 0 0 12px; }
+.model-name { margin-left: 8px; font-weight: 600; }

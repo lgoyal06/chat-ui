@@ -1,0 +1,89 @@
+<div class="settings">
+  <header class="hero">
+    <div class="hero-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M4 7h16v10H4z"/><path d="M8 12h8M12 9v6"/>
+      </svg>
+    </div>
+    <div class="hero-text">
+      <h2>Refund policy</h2>
+      <p>The refund policy used by the rule engine and quoted by the agent. Changes apply on every server within seconds.</p>
+    </div>
+    <div class="hero-stats">
+      <div class="stat small"><span class="stat-label">Active rules</span><span class="stat-number">{{ bands().length }}</span></div>
+    </div>
+  </header>
+
+  @if (error()) { <div class="alert"><span>⚠ {{ error() }}</span><button class="link" (click)="error.set(null)">Dismiss</button></div> }
+  @if (notice()) { <div class="notice"><span>✓ {{ notice() }}</span><button class="link" (click)="notice.set(null)">Dismiss</button></div> }
+
+  <section class="card">
+    <div class="card-head"><div class="step">1</div><div>
+      <h3>{{ editing() ? 'Edit "' + form.ruleName + '"' : 'Add a rule' }}</h3>
+      <p class="muted">A time band applies when the customer cancels at least this long before departure; the highest matching band wins.</p>
+    </div></div>
+
+    <label class="field"><span class="field-label">Rule name (shown to customers)</span>
+      <input class="input" [(ngModel)]="form.ruleName" placeholder="Cancel more than 24 hours before departure" maxlength="120"></label>
+
+    <label class="check"><input type="checkbox" [(ngModel)]="form.noShow"> No-show rule (passenger did not board)</label>
+
+    <div class="grid">
+      @if (!form.noShow) {
+        <div class="field"><span class="field-label">Applies from (before departure)</span>
+          <div class="duration-inputs">
+            <input class="input" type="number" min="0" [(ngModel)]="hours"><span>hours</span>
+            <input class="input" type="number" min="0" max="59" [(ngModel)]="minutes"><span>minutes</span>
+          </div>
+        </div>
+      }
+      <label class="field"><span class="field-label">Refund % <span class="value-bubble">{{ form.refundPercent }}%</span></span>
+        <input class="range" type="range" min="0" max="100" step="5" [(ngModel)]="form.refundPercent"></label>
+    </div>
+
+    <div class="grid">
+      <label class="field"><span class="field-label">Display order (order in the policy text)</span>
+        <input class="input" type="number" [(ngModel)]="form.displayOrder"></label>
+      <label class="check"><input type="checkbox" [(ngModel)]="form.active"> Active</label>
+    </div>
+
+    <div class="actions">
+      <button class="primary" (click)="save()" [disabled]="saving()">{{ editing() ? 'Save changes' : 'Add rule' }}</button>
+      @if (editing()) { <button class="ghost" (click)="reset()">Cancel</button> }
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div class="step green">2</div><div><h3>Rules</h3>
+      <p class="muted">Deactivate instead of deleting if you may need a rule again.</p></div></div>
+    @if (rules().length === 0) { <div class="empty">No rules.</div> } @else {
+      <div class="table-wrap"><table>
+        <thead><tr><th>Rule</th><th>Applies</th><th>Refund</th><th>Status</th><th>Last changed</th><th></th></tr></thead>
+        <tbody>
+          @for (r of rules(); track r.id) {
+            <tr [class.inactive]="!r.active">
+              <td data-label="Rule">{{ r.ruleName }}</td>
+              <td data-label="Applies">{{ r.noShow ? 'No-show' : '≥ ' + duration(r.minMinutesBefore) }}</td>
+              <td data-label="Refund"><span class="temp-pill">{{ r.refundPercent }}%</span></td>
+              <td data-label="Status">{{ r.active ? 'Active' : 'Inactive' }}</td>
+              <td data-label="Last changed" class="muted">{{ r.updatedBy ?? '–' }}@if (r.updatedAt) { · {{ r.updatedAt | date:'d MMM y, HH:mm' }} }</td>
+              <td class="row-actions">
+                <button class="small" (click)="edit(r)">Edit</button>
+                <button class="small" (click)="toggleActive(r)">{{ r.active ? 'Deactivate' : 'Activate' }}</button>
+                <button class="small danger" (click)="remove(r)">Delete</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+    }
+  </section>
+
+  @if (policy(); as p) {
+    <section class="card">
+      <div class="card-head"><div class="step">3</div><div><h3>What the agent uses now</h3>
+        <p class="muted">Policy text inserted into the agent's instructions · version {{ p.version }}</p></div></div>
+      <pre class="policy">{{ p.policyText }}</pre>
+    </section>
+  }
+</div>

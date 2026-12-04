@@ -1,0 +1,143 @@
+<div class="settings">
+
+  <header class="hero">
+    <div class="hero-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8.5 11l1.8 1.8 3.2-3.6"/>
+      </svg>
+    </div>
+    <div class="hero-text">
+      <h2>Assistant training</h2>
+      <p>Questions the assistant understands, and questions it almost understood. Approve a question to teach the assistant.</p>
+    </div>
+    <div class="hero-stats">
+      <div class="stat small"><span class="stat-label">Understood</span><span class="stat-number">{{ examples.total() }}</span></div>
+      <div class="stat small"><span class="stat-label">To review</span><span class="stat-number">{{ pending.total() }}</span></div>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert"><span>⚠ {{ error() }}</span><button class="link" (click)="error.set(null)">Dismiss</button></div>
+  }
+  @if (notice()) {
+    <div class="notice"><span>✓ {{ notice() }}</span><button class="link" (click)="notice.set(null)">Dismiss</button></div>
+  }
+
+  <!-- Panel 1: questions the assistant understands (read-only) -->
+  <section class="card">
+    <div class="card-head"><div class="step green">1</div><div>
+      <h3>Questions the assistant understands · {{ examples.total() }}</h3>
+      <p class="muted">Read-only. New questions are added only by approving them below.</p>
+    </div></div>
+
+    <ng-container *ngTemplateOutlet="pagerBar; context: { p: examples, reload: loadExamples.bind(this) }"></ng-container>
+
+    @if (examples.items().length === 0) {
+      <div class="empty">No questions yet.</div>
+    } @else {
+      <div class="table-wrap"><table>
+        <thead><tr><th>Question</th><th>Topic</th><th>Approved by</th></tr></thead>
+        <tbody>
+          @for (x of examples.items(); track x.id) {
+            <tr>
+              <td data-label="Question">{{ x.exampleText }}</td>
+              <td data-label="Topic">{{ label(x.intent) }}</td>
+              <td data-label="Approved by" class="muted">{{ x.createdBy ?? '–' }}@if (x.createdAt) { · {{ x.createdAt | date:'d MMM y' }} }</td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+    }
+  </section>
+
+  <!-- Panel 2: pending review -->
+  <section class="card">
+    <div class="card-head"><div class="step">2</div><div>
+      <h3>Questions to review · {{ pending.total() }}</h3>
+      <p class="muted">Closest match first. Pick the right topic and approve, or reject.</p>
+    </div></div>
+
+    <ng-container *ngTemplateOutlet="pagerBar; context: { p: pending, reload: loadPending.bind(this) }"></ng-container>
+
+    @if (pending.loading() && pending.items().length === 0) {
+      <div class="empty">Loading…</div>
+    } @else if (pending.items().length === 0) {
+      <div class="empty">Nothing to review. Questions appear here as customers use the assistant.</div>
+    } @else {
+      @for (item of pending.items(); track item.id) {
+        <div class="review-item">
+          <div class="review-meta">
+            <span>Closest topic <strong>{{ label(item.topIntent) }}</strong> {{ item.topScore | number:'1.2-2' }}</span>
+            @if (item.secondIntent) { <span>· then {{ label(item.secondIntent) }} {{ item.secondScore | number:'1.2-2' }}</span> }
+            <span class="muted">· {{ item.createdAt | date:'d MMM, HH:mm' }}</span>
+          </div>
+          <label class="field">
+            <span class="field-label">Customer question (edit before approving if needed)</span>
+            <textarea class="input" rows="2" maxlength="500" [(ngModel)]="drafts[item.id].text"></textarea>
+            @if (hasMaskedDigits(drafts[item.id].text)) {
+              <span class="hint">Numbers are masked as #. Replace them with realistic values (e.g. "10 hours") before approving.</span>
+            }
+          </label>
+          <div class="review-actions">
+            <label class="field inline">
+              <span class="field-label">Correct topic</span>
+              <select class="input" [(ngModel)]="drafts[item.id].intent">
+                @for (i of intents(); track i.code) { <option [value]="i.code" [title]="i.description">{{ i.name }}</option> }
+              </select>
+            </label>
+            <div class="buttons">
+              <button class="primary" (click)="approve(item)" [disabled]="busyId() === item.id">Approve</button>
+              <button class="small danger" (click)="reject(item)" [disabled]="busyId() === item.id">Reject</button>
+            </div>
+          </div>
+        </div>
+      }
+    }
+  </section>
+
+  <!-- Panel 3: rejected (read-only for now) -->
+  <section class="card">
+    <div class="card-head"><div class="step">3</div><div>
+      <h3>Rejected questions · {{ rejected.total() }}</h3>
+      <p class="muted">Kept for reference. Approving a rejected question may be added later.</p>
+    </div></div>
+
+    <ng-container *ngTemplateOutlet="pagerBar; context: { p: rejected, reload: loadRejected.bind(this) }"></ng-container>
+
+    @if (rejected.items().length === 0) {
+      <div class="empty">No rejected questions.</div>
+    } @else {
+      <div class="table-wrap"><table>
+        <thead><tr><th>Question</th><th>Closest topic</th><th>By</th><th>When</th></tr></thead>
+        <tbody>
+          @for (item of rejected.items(); track item.id) {
+            <tr>
+              <td data-label="Question">{{ item.questionText }}</td>
+              <td data-label="Closest topic">{{ label(item.topIntent) }} {{ item.topScore | number:'1.2-2' }}</td>
+              <td data-label="By">{{ item.reviewedBy ?? '–' }}</td>
+              <td data-label="When">{{ item.reviewedAt | date:'d MMM, HH:mm' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+    }
+  </section>
+</div>
+
+<ng-template #pagerBar let-p="p" let-reload="reload">
+  <div class="status-bar">
+    <label class="page-size">Show
+      <select class="input" [ngModel]="p.size()" (ngModelChange)="setSize(p, $event, reload)">
+        @for (s of pageSizes; track s) { <option [ngValue]="s">{{ s }}</option> }
+      </select>
+      per page
+    </label>
+    <div class="pager">
+      <span class="muted">{{ p.from() }}–{{ p.to() }} of {{ p.total() }}</span>
+      <button class="small" (click)="go(p, p.page() - 1, reload)" [disabled]="p.loading() || p.page() === 0">‹ Previous</button>
+      <span>Page {{ p.page() + 1 }} / {{ p.pages() }}</span>
+      <button class="small" (click)="go(p, p.page() + 1, reload)" [disabled]="p.loading() || p.page() + 1 >= p.pages()">Next ›</button>
+      <button class="small" (click)="reload()" [disabled]="p.loading()">Refresh</button>
+    </div>
+  </div>
+</ng-template>

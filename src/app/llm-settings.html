@@ -1,6 +1,5 @@
 <div class="settings">
 
-  <!-- Header -->
   <header class="hero">
     <div class="hero-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -9,23 +8,23 @@
       </svg>
     </div>
     <div class="hero-text">
-      <h2>LLM settings</h2>
-      <p>Choose which AI provider and model power the BookMyTravelTicket agent.</p>
+      <h2>AI model</h2>
+      <p>Choose which AI model answers customers, and how.</p>
     </div>
     <div class="hero-stats">
       <div class="stat">
-        <span class="stat-label">Active model</span>
+        <span class="stat-label">In use</span>
         @if (activeConfig(); as a) {
           <span class="stat-value">
-            <span class="pill {{ providerClass(a.provider) }}"><span class="dot"></span>{{ providerLabel(a.provider) }}</span>
-            <strong>{{ modelLabel(a.modelName) }}</strong>
+            <span class="pill {{ providerClass(a.providerCode) }}"><span class="dot"></span>{{ a.providerName }}</span>
+            <strong>{{ a.configName }}</strong>
           </span>
         } @else {
           <span class="stat-value muted">None</span>
         }
       </div>
       <div class="stat small">
-        <span class="stat-label">Configurations</span>
+        <span class="stat-label">Saved</span>
         <span class="stat-number">{{ configs().length }}</span>
       </div>
     </div>
@@ -43,23 +42,35 @@
     <div class="card-head">
       <span class="step">{{ editingId() == null ? '+' : '✎' }}</span>
       <div>
-        <h3>{{ editingId() == null ? 'Add configuration' : 'Edit configuration #' + editingId() }}</h3>
-        <p class="muted">Pick a provider, then one of its supported models and settings.</p>
+        <h3>{{ editingId() == null ? 'Add configuration' : 'Edit "' + form.configName + '"' }}</h3>
+        <p class="muted">Name it, pick a provider and a model. Advanced settings are optional.</p>
       </div>
+    </div>
+
+    <!-- Main fields -->
+    <div class="grid">
+      <label class="field">
+        <span class="field-label">Name</span>
+        <input class="input" maxlength="100" placeholder="e.g. Sonnet for refunds" [(ngModel)]="form.configName">
+      </label>
+      <label class="field">
+        <span class="field-label">Max tokens</span>
+        <input class="input" type="number" min="1" [max]="model()?.maxTokensLimit ?? null"
+               [placeholder]="model() ? 'default ' + model()!.defaultMaxTokens : ''" [(ngModel)]="form.maxTokens">
+        <span class="range-hint"><span>Longest reply. Empty = model default
+          @if (model()?.maxTokensLimit) { · max {{ model()!.maxTokensLimit }} }</span></span>
+      </label>
     </div>
 
     <div class="field">
       <span class="field-label">Provider</span>
       <div class="provider-tiles">
-        @for (p of providers(); track p.provider) {
-          <button type="button" class="tile {{ providerClass(p.provider) }}" [class.selected]="provider() === p.provider"
-                  (click)="onProviderChange(p.provider)">
+        @for (p of providers(); track p.id) {
+          <button type="button" class="tile {{ providerClass(p.providerCode) }}" [class.selected]="form.providerId === p.id"
+                  (click)="pickProvider(p.id)">
             <span class="tile-dot"></span>
-            <span class="tile-text">
-              <strong>{{ p.label }}</strong>
-              <small>{{ p.models.length }} models</small>
-            </span>
-            @if (provider() === p.provider) { <span class="tick">✓</span> }
+            <span class="tile-text"><strong>{{ p.providerName }}</strong><small>{{ p.models.length }} models</small></span>
+            @if (form.providerId === p.id) { <span class="tick">✓</span> }
           </button>
         }
       </div>
@@ -67,59 +78,115 @@
 
     <div class="field">
       <span class="field-label">Model</span>
-      @if (modelsForProvider().length > 0) {
+      @if (models().length > 0) {
         <div class="chips">
-          @for (m of modelsForProvider(); track m.code) {
-            <button type="button" class="chip {{ providerClass(provider()) }}" [class.selected]="modelName === m.code"
-                    (click)="pickModel(m.code)" [title]="m.code">{{ m.label }}</button>
+          @for (m of models(); track m.id) {
+            <button type="button" class="chip {{ providerClass(m.providerCode) }}" [class.selected]="form.modelId === m.id"
+                    (click)="pickModel(m.id)" [title]="m.modelCode">{{ m.modelName }}</button>
           }
         </div>
-        <span class="range-hint"><span>Supported models for {{ providerLabel(provider() ?? '') }} · selected: <code>{{ modelName || '–' }}</code></span></span>
       } @else {
-        <span class="not-supported">No models are configured for {{ providerLabel(provider() ?? '') }}.</span>
+        <span class="not-supported">No models available for this provider.</span>
       }
     </div>
 
-    <div class="grid">
-      <div class="field">
-        @if (temperatureSupported()) {
-          <span class="field-label">Temperature <span class="value-bubble">{{ temperature.toFixed(2) }}</span></span>
-          <input type="range" step="0.05" class="range {{ providerClass(provider()) }}"
-                 [min]="minTemperature()"
-                 [max]="maxTemperature()"
-                 [(ngModel)]="temperature">
-          <span class="range-hint">
-            <span>Precise · {{ minTemperature() }}</span>
-            <span>{{ maxTemperature() }} · Creative</span>
-          </span>
-        } @else {
-          <span class="field-label">Temperature</span>
-          <span class="not-supported">Not supported by {{ modelLabel(modelName) || 'this model' }} — the model's default is used.</span>
-        }
-      </div>
+    <!-- Advanced settings (optional overrides) -->
+    <button type="button" class="link advanced-toggle" (click)="showAdvanced.set(!showAdvanced())">
+      {{ showAdvanced() ? '▾ Hide advanced settings' : '▸ Advanced settings (optional)' }}
+    </button>
 
-      <div class="field">
-        <span class="field-label">Max tokens</span>
-        <input class="input" type="number" min="1" [max]="selectedModel()?.maxTokensLimit ?? null"
-               [placeholder]="selectedModel()?.defaultMaxTokens ?? ''" [(ngModel)]="maxTokens">
-        <span class="range-hint"><span>Upper limit on the reply length
-          @if (selectedModel()?.maxTokensLimit) { · max {{ selectedModel()?.maxTokensLimit }} }
-          @if (selectedModel()) { · sent as <code>{{ selectedModel()?.tokenParam }}</code> }</span></span>
+    @if (showAdvanced()) {
+      <div class="advanced">
+        <p class="muted small-note">Fill in only what you want to change. Empty = the model's default. Only settings this model accepts are shown.</p>
+
+        @if (model(); as m) {
+          <div class="grid">
+            @if (m.temperatureAllowed) {
+              <label class="field">
+                <span class="field-label">Temperature</span>
+                <input class="input" type="number" step="0.05" [min]="m.temperatureMin ?? 0" [max]="m.temperatureMax ?? 1"
+                       placeholder="default" [(ngModel)]="form.temperature" [disabled]="form.thinkingOn">
+                <span class="range-hint"><span>Lower = precise, higher = creative ({{ m.temperatureMin }}–{{ m.temperatureMax }})</span></span>
+              </label>
+            }
+            @if (m.topPAllowed) {
+              <label class="field">
+                <span class="field-label">Top P</span>
+                <input class="input" type="number" step="0.05" min="0" max="1" placeholder="default" [(ngModel)]="form.topP">
+                <span class="range-hint"><span>Word choice breadth (0–1)</span></span>
+              </label>
+            }
+            @if (m.topKAllowed) {
+              <label class="field">
+                <span class="field-label">Top K</span>
+                <input class="input" type="number" min="1" placeholder="default" [(ngModel)]="form.topK">
+                <span class="range-hint"><span>Number of candidate words</span></span>
+              </label>
+            }
+            @if (m.stopWordsAllowed) {
+              <label class="field">
+                <span class="field-label">Stop words</span>
+                <input class="input" maxlength="500" placeholder="comma-separated, up to 4" [(ngModel)]="form.stopWords">
+                <span class="range-hint"><span>The reply stops at any of these</span></span>
+              </label>
+            }
+            @if (m.penaltyAllowed) {
+              <label class="field">
+                <span class="field-label">Presence penalty</span>
+                <input class="input" type="number" step="0.1" min="-2" max="2" placeholder="default" [(ngModel)]="form.presencePenalty">
+                <span class="range-hint"><span>Encourage new topics (−2 to 2)</span></span>
+              </label>
+              <label class="field">
+                <span class="field-label">Frequency penalty</span>
+                <input class="input" type="number" step="0.1" min="-2" max="2" placeholder="default" [(ngModel)]="form.frequencyPenalty">
+                <span class="range-hint"><span>Reduce repetition (−2 to 2)</span></span>
+              </label>
+            }
+            @if (m.reasoningEffortAllowed) {
+              <label class="field">
+                <span class="field-label">Reasoning effort</span>
+                <select class="input" [(ngModel)]="form.reasoningEffort">
+                  <option value="">Default</option>
+                  <option value="low">Low (faster)</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High (more thorough)</option>
+                </select>
+              </label>
+            }
+            @if (m.thinkingAllowed) {
+              <div class="field">
+                <label class="check"><input type="checkbox" [(ngModel)]="form.thinkingOn"> Thinking (reason before answering)</label>
+                @if (form.thinkingOn) {
+                  <input class="input" type="number" min="1024" [max]="m.thinkingBudgetMax ?? null" placeholder="budget, e.g. 2048"
+                         [(ngModel)]="form.thinkingBudget">
+                  <span class="range-hint"><span>Tokens for thinking: at least 1024, below max tokens
+                    @if (m.thinkingBudgetMax) { , at most {{ m.thinkingBudgetMax }} }. Slower and costlier.</span></span>
+                }
+              </div>
+            }
+          </div>
+          @if (!hasAdvanced()) {
+            <p class="not-supported">{{ m.modelName }} has no adjustable settings besides max tokens.</p>
+          }
+        }
+
+        <label class="field">
+          <span class="field-label">Description</span>
+          <input class="input" maxlength="500" placeholder="optional note, e.g. when to use it" [(ngModel)]="form.description">
+        </label>
       </div>
-    </div>
+    }
 
     <label class="check">
       <input type="checkbox" [(ngModel)]="activateAfterSave">
-      <span>Activate after saving <small class="muted">(use this provider/model for chat)</small></span>
+      <span>Use this configuration now <small class="muted">(activate after saving)</small></span>
     </label>
 
     <div class="actions">
       <button class="primary" (click)="save()" [disabled]="saving()">
         {{ saving() ? 'Saving…' : (editingId() == null ? 'Add configuration' : 'Save changes') }}
       </button>
-      @if (editingId() != null) {
-        <button class="ghost" (click)="resetForm()">Cancel</button>
-      }
+      @if (editingId() != null) { <button class="ghost" (click)="resetForm()">Cancel</button> }
     </div>
   </section>
 
@@ -129,7 +196,7 @@
       <span class="step green">≡</span>
       <div>
         <h3>Saved configurations</h3>
-        <p class="muted">Only one can be active; the chat uses its provider, model, temperature and max tokens.</p>
+        <p class="muted">Exactly one is in use. Switching applies to every server within seconds.</p>
       </div>
     </div>
 
@@ -138,36 +205,32 @@
     } @else {
       <div class="table-wrap">
         <table>
-          <thead>
-            <tr><th>Active</th><th>Provider</th><th>Model</th><th>Temp</th><th>Max tokens</th><th></th></tr>
-          </thead>
+          <thead><tr><th>In use</th><th>Name</th><th>Model</th><th>Max tokens</th><th>Advanced</th><th></th></tr></thead>
           <tbody>
             @for (c of configs(); track c.id) {
               <tr [class.active-row]="c.active">
-                <td data-label="Status">
-                  <label class="radio" [title]="c.active ? 'Active — used for all chat requests' : 'Click to activate'">
-                    <input type="radio" name="active-llm" [checked]="c.active"
-                           [disabled]="activatingId() != null" (change)="activate(c)">
-                    @if (c.active) { <span class="badge-active">● Active</span> }
-                    @else { <span class="set-active">Set active</span> }
+                <td data-label="In use">
+                  <label class="radio" [title]="c.active ? 'In use for all chats' : 'Click to use this one'">
+                    <input type="radio" name="active-llm" [checked]="c.active" [disabled]="activatingId() != null" (change)="activate(c)">
+                    @if (c.active) { <span class="badge-active">● In use</span> } @else { <span class="set-active">Use</span> }
                   </label>
                 </td>
-                <td data-label="Provider"><span class="pill {{ providerClass(c.provider) }}"><span class="dot"></span>{{ providerLabel(c.provider) }}</span></td>
+                <td data-label="Name">
+                  <div class="model-cell"><strong class="model">{{ c.configName }}</strong>
+                    @if (c.description) { <span class="code">{{ c.description }}</span> }</div>
+                </td>
                 <td data-label="Model">
-                  <div class="model-cell">
-                    <strong class="model">{{ modelLabel(c.modelName) }}</strong>
-                    <span class="code">{{ c.modelName }} · #{{ c.id }}</span>
-                  </div>
+                  <span class="pill {{ providerClass(c.providerCode) }}"><span class="dot"></span>{{ c.providerName }}</span>
+                  <span class="model-name">{{ c.modelName }}</span>
                 </td>
-                <td data-label="Temperature">
-                  @if (c.temperature != null) { <span class="temp-pill">{{ c.temperature }}</span> }
-                  @else { <span class="muted">n/a</span> }
+                <td data-label="Max tokens">{{ c.maxTokens ?? 'default' }}</td>
+                <td data-label="Advanced">
+                  @if (overrides(c).length) { <span class="muted">{{ overrides(c).join(' · ') }}</span> } @else { <span class="muted">defaults</span> }
                 </td>
-                <td data-label="Max tokens">{{ c.maxTokens ?? '–' }}</td>
                 <td class="row-actions">
                   <button class="small" (click)="edit(c)">Edit</button>
                   <button class="small danger" (click)="remove(c)" [disabled]="c.active"
-                          [title]="c.active ? 'Switch to another configuration before deleting' : 'Delete'">Delete</button>
+                          [title]="c.active ? 'Use another configuration before deleting this one' : 'Delete'">Delete</button>
                 </td>
               </tr>
             }
